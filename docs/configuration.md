@@ -23,6 +23,20 @@ All settings are environment variables. There is no config file.
 | `HA_DISCOVERY_PREFIX` | `homeassistant` | HA MQTT discovery prefix. |
 | `HA_ENABLED` | `true` | Set to `false` to disable HA discovery. |
 
+## Audio source
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `AUDIO_SOURCE` | `sounddevice` | `sounddevice` = local sound card, `udp` = network stream. |
+| `SAMPLE_RATE` | `44100` | Sample rate of the sound card or the UDP stream. |
+| `SOUND_DEVICE` | *(none)* | PortAudio device index (sound card only). |
+| `UDP_HOST` / `UDP_PORT` | `0.0.0.0` / `6056` | Where to listen for the UDP stream. |
+| `UDP_CHANNELS` | `1` | Channels in the UDP stream; mixed down to mono. |
+| `UDP_TIMEOUT` | `2.0` | Seconds without packets before the stream counts as silence. |
+| `UDP_ALLOWED_SENDER` | *(none)* | Accept UDP audio only from this IP. |
+
+See [udp_stream.md](udp_stream.md) for the stream format and sender examples.
+
 ## Tuning the noise gate
 
 - **Quiet room, speaker close to mic:** `-40` dBFS works well.
