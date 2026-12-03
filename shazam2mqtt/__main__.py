@@ -8,6 +8,7 @@ import sys
 from shazam2mqtt.audio import AudioMonitor
 from shazam2mqtt.config import Config
 from shazam2mqtt.mqtt_client import MqttClient
+from shazam2mqtt.sources import create_source
 from shazam2mqtt.state_machine import ShazamStateMachine
 
 logging.basicConfig(
@@ -33,6 +34,7 @@ async def main():
         noise_level_interval=cfg.noise_level_interval,
         noise_level_delta=cfg.noise_level_delta,
         quiet_hysteresis=cfg.quiet_hysteresis,
+        source=create_source(cfg),
     )
 
     # graceful shutdown
