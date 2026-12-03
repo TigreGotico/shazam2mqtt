@@ -1,0 +1,36 @@
+version: "3.8"
+
+# shazam2mqtt receiving a raw PCM stream over UDP (no sound card needed).
+# See docs/udp_stream.md.
+
+services:
+  shazam2mqtt:
+    image: ghcr.io/tigregotico/shazam2mqtt:dev
+    # build: .            # use this instead of `image` to build from source
+    container_name: shazam2mqtt
+    restart: unless-stopped
+    ports:
+      - "${UDP_PORT:-6056}:${UDP_PORT:-6056}/udp"
+    environment:
+      - AUDIO_SOURCE=udp
+      - UDP_HOST=0.0.0.0
+      - UDP_PORT=${UDP_PORT:-6056}
+      - UDP_CHANNELS=${UDP_CHANNELS:-1}
+      - UDP_TIMEOUT=${UDP_TIMEOUT:-2.0}
+      - UDP_ALLOWED_SENDER=${UDP_ALLOWED_SENDER:-}
+      - SAMPLE_RATE=${SAMPLE_RATE:-48000}
+      - DEVICE_NAME=${DEVICE_NAME:-shazam}
+      - MQTT_HOST=${MQTT_HOST:-localhost}
+      - MQTT_PORT=${MQTT_PORT:-1883}
+      - MQTT_USER=${MQTT_USER:-}
+      - MQTT_PASS=${MQTT_PASS:-}
+      - NOISE_GATE_DB=${NOISE_GATE_DB:--40}
+      - LISTEN_DURATION=${LISTEN_DURATION:-10}
+      - COOLDOWN_SECONDS=${COOLDOWN_SECONDS:-60}
+      - SAME_SONG_COOLDOWN_SECONDS=${SAME_SONG_COOLDOWN_SECONDS:-300}
+      - HA_DISCOVERY_PREFIX=${HA_DISCOVERY_PREFIX:-homeassistant}
+      - HA_ENABLED=${HA_ENABLED:-true}
+      - NOISE_LEVEL_INTERVAL=${NOISE_LEVEL_INTERVAL:-5.0}
+      - NOISE_LEVEL_DELTA=${NOISE_LEVEL_DELTA:-3.0}
+      - REQUIRED_NO_MATCHES=${REQUIRED_NO_MATCHES:-2}
+      - QUIET_HYSTERESIS=${QUIET_HYSTERESIS:-5}
