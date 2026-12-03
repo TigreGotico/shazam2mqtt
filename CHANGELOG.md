@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1a5](https://github.com/TigreGotico/shazam2mqtt/tree/0.1.1a5) (2026-12-03)
+
+[Full Changelog](https://github.com/TigreGotico/shazam2mqtt/compare/0.1.1a4...0.1.1a5)
+
+**Merged pull requests:**
+
+- ci: point coverage at tests/ [\#14](https://github.com/TigreGotico/shazam2mqtt/pull/14) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- feat: add UDP network stream as audio source [\#13](https://github.com/TigreGotico/shazam2mqtt/pull/13) ([mikehr03](https://github.com/mikehr03))
+
 ## [0.1.1a4](https://github.com/TigreGotico/shazam2mqtt/tree/0.1.1a4) (2026-07-30)
 
 [Full Changelog](https://github.com/TigreGotico/shazam2mqtt/compare/0.1.1a3...0.1.1a4)
