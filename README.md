@@ -168,6 +168,9 @@ ALSA_CARD=C615
 
 This is more reliable than `SOUND_DEVICE` because it survives card-number reordering.
 
+### UDP network stream
+Set `AUDIO_SOURCE=udp` to receive raw 16-bit PCM over UDP instead of using a local sound card. The sender can be an ESPHome device with a microphone or USB sound card, or `ffmpeg`/`arecord` on another host. Use `docker-compose.udp.yml`; no `/dev/snd` is needed. See [docs/udp_stream.md](docs/udp_stream.md).
+
 ### PulseAudio (legacy)
 If the host uses pure PulseAudio (not PipeWire), comment out the `devices:` block and uncomment the `volumes:` / `PULSE_SERVER` lines in `docker-compose.yml`.
 

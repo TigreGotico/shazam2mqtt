@@ -23,6 +23,12 @@ class Config:
     noise_level_delta: float
     required_no_matches: int
     quiet_hysteresis: int
+    audio_source: str = "sounddevice"
+    udp_host: str = "0.0.0.0"
+    udp_port: int = 6056
+    udp_channels: int = 1
+    udp_timeout: float = 2.0
+    udp_allowed_sender: str | None = None
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -45,4 +51,10 @@ class Config:
             noise_level_delta=float(os.getenv("NOISE_LEVEL_DELTA", "3.0")),
             required_no_matches=int(os.getenv("REQUIRED_NO_MATCHES", "2")),
             quiet_hysteresis=int(os.getenv("QUIET_HYSTERESIS", "5")),
+            audio_source=os.getenv("AUDIO_SOURCE", "sounddevice").strip().lower(),
+            udp_host=os.getenv("UDP_HOST", "0.0.0.0"),
+            udp_port=int(os.getenv("UDP_PORT", "6056")),
+            udp_channels=int(os.getenv("UDP_CHANNELS", "1")),
+            udp_timeout=float(os.getenv("UDP_TIMEOUT", "2.0")),
+            udp_allowed_sender=os.getenv("UDP_ALLOWED_SENDER") or None,
         )

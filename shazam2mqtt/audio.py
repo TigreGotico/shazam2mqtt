@@ -1,4 +1,8 @@
-"""Audio capture via sounddevice and RMS-based noise gate."""
+"""Audio capture, RMS-based noise gate and the monitor loop.
+
+Audio comes from a pluggable source (see :mod:`shazam2mqtt.sources`): a local
+sound card through sounddevice, or a raw PCM stream over UDP.
+"""
 
 import asyncio
 import logging
@@ -8,7 +12,8 @@ from io import BytesIO
 from typing import Callable
 
 import numpy as np
-import sounddevice as sd
+
+from shazam2mqtt.sources import AudioSourceError, SoundDeviceSource
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +38,8 @@ def compute_dbfs(chunk: np.ndarray) -> float:
 def list_input_devices() -> str:
     """Return a human-readable list of available input devices."""
     try:
+        import sounddevice as sd
+
         devices = sd.query_devices()
         lines = ["Available audio devices:"]
         for i, dev in enumerate(devices):
@@ -69,15 +76,67 @@ class NoiseGate:
         self._loud_streak = 0
 
 
-def wrap_wav(raw: bytes, sample_rate: int, channels: int = CHANNELS) -> bytes:
-    """Wrap raw int16 PCM bytes into a complete in-memory WAV file."""
-    buf = BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(channels)
-        wf.setsampwidth(2)  # int16 = 2 bytes
-        wf.setframerate(sample_rate)
-        wf.writeframes(raw)
-    return buf.getvalue()
+class AudioCapture:
+    """Capture fixed-duration audio from an audio source.
+
+    Without an explicit ``source`` this records from the default (or given)
+    sound card, as in earlier versions.
+    """
+
+    def __init__(
+        self,
+        duration: int = 10,
+        sample_rate: int = DEFAULT_SAMPLE_RATE,
+        channels: int = CHANNELS,
+        device: int | None = None,
+        source=None,
+    ):
+        self.duration = duration
+        self.sample_rate = sample_rate
+        self.channels = channels
+        self.device = device
+        self.source = source or SoundDeviceSource(sample_rate, device=device, channels=channels)
+
+    def _rec_kwargs(self, frames: int) -> dict:
+        kwargs = {
+            "frames": frames,
+            "samplerate": self.sample_rate,
+            "channels": self.channels,
+            "dtype": DTYPE,
+            "blocking": True,
+        }
+        if self.device is not None:
+            kwargs["device"] = self.device
+        return kwargs
+
+    def capture(self) -> bytes:
+        """Record from the sound card and return raw int16 bytes (not WAV wrapped)."""
+        import sounddevice as sd
+
+        logger.info("Capturing %d s of audio …", self.duration)
+        frames = self.duration * self.sample_rate
+        recording = sd.rec(**self._rec_kwargs(frames))
+        return recording.tobytes()
+
+    def to_wav(self, raw: bytes) -> bytes:
+        """Wrap raw int16 mono samples in an in-memory WAV file."""
+        buf = BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)  # int16 = 2 bytes
+            wf.setframerate(self.sample_rate)
+            wf.writeframes(raw)
+        return buf.getvalue()
+
+    def capture_to_wav(self) -> bytes:
+        """Capture from the sound card and return a complete in-memory WAV file."""
+        return self.to_wav(self.capture())
+
+    async def capture_to_wav_async(self) -> bytes:
+        """Capture ``duration`` seconds from the source and return WAV bytes."""
+        logger.info("Capturing %d s of audio …", self.duration)
+        chunk = await self.source.read(self.duration * self.sample_rate)
+        return self.to_wav(chunk.astype(np.int16).tobytes())
 
 
 class NoiseLevelThrottler:
@@ -126,9 +185,16 @@ class AudioMonitor:
         noise_level_interval: float = 5.0,
         noise_level_delta: float = 3.0,
         quiet_hysteresis: int = 5,
+        source=None,
     ):
         self.gate = NoiseGate(noise_gate_db, hysteresis_chunks)
-        self.capture_duration = capture_duration
+        self.source = source or SoundDeviceSource(sample_rate, device=device)
+        self.capture = AudioCapture(
+            duration=capture_duration,
+            sample_rate=sample_rate,
+            device=device,
+            source=self.source,
+        )
         self.sample_rate = sample_rate
         self.device = device
         self.noise_level_interval = noise_level_interval
@@ -137,27 +203,6 @@ class AudioMonitor:
         self._chunk_samples = int(sample_rate * CHUNK_SECONDS)
         self._quiet_streak = 0
 
-    def _open_stream(self) -> sd.InputStream:
-        kwargs = {
-            "samplerate": self.sample_rate,
-            "channels": CHANNELS,
-            "dtype": DTYPE,
-            "blocksize": self._chunk_samples,
-        }
-        if self.device is not None:
-            kwargs["device"] = self.device
-        stream = sd.InputStream(**kwargs)
-        stream.start()
-        return stream
-
-    async def _capture_clip(self, stream: sd.InputStream) -> bytes:
-        """Read a full capture-duration clip from the already-open stream."""
-        frames = self.capture_duration * self.sample_rate
-        data, overflowed = await asyncio.to_thread(stream.read, frames)
-        if overflowed:
-            logger.debug("Input overflow while capturing clip")
-        return wrap_wav(data.tobytes(), self.sample_rate)
-
     async def run(
         self,
         on_trigger: Callable[[bytes], None],
@@ -165,14 +210,15 @@ class AudioMonitor:
         on_quiet: Callable[[], None] | None = None,
         force_listen: asyncio.Event | None = None,
     ) -> None:
-        logger.info(list_input_devices())
+        await self.source.start()
+        logger.info(self.source.describe())
         logger.info(
             "Audio monitor started (threshold=%.1f dBFS, hysteresis=%d s, "
-            "sample_rate=%d Hz, device=%s, quiet_hysteresis=%d s)",
+            "sample_rate=%d Hz, source=%s, quiet_hysteresis=%d s)",
             self.gate.threshold_db,
             self.gate.hysteresis_chunks,
             self.sample_rate,
-            self.device if self.device is not None else "default",
+            type(self.source).__name__,
             self.quiet_hysteresis,
         )
 
@@ -186,61 +232,47 @@ class AudioMonitor:
             else None
         )
 
-        stream: sd.InputStream | None = None
         try:
-            while True:
-                try:
-                    if stream is None:
-                        stream = self._open_stream()
-
-                    if force_listen is not None and force_listen.is_set():
-                        force_listen.clear()
-                        logger.info("Forced listen requested — capturing now")
-                        wav = await self._capture_clip(stream)
-                        await on_trigger(wav)
-                        self._quiet_streak = 0
-                        self.gate.reset()
-                        continue
-
-                    data, overflowed = await asyncio.to_thread(stream.read, self._chunk_samples)
-                    if overflowed:
-                        logger.debug("Input overflow while monitoring")
-                    chunk = data
-                    db = compute_dbfs(chunk)
-                    logger.debug("Noise level: %.1f dBFS", db)
-
-                    if throttler is not None:
-                        throttler.maybe_publish(db)
-
-                    triggered = self.gate.process(chunk)
-                    if triggered:
-                        self._quiet_streak = 0
-                        logger.info("Noise gate triggered (%.1f dBFS)", db)
-                        wav = await self._capture_clip(stream)
-                        await on_trigger(wav)
-                        await asyncio.sleep(1)
-                        self.gate.reset()
-                    else:
-                        self._quiet_streak += 1
-                        if on_quiet and self._quiet_streak >= self.quiet_hysteresis:
-                            logger.info("Room quiet for %d s", self.quiet_hysteresis)
-                            await on_quiet()
-                            self._quiet_streak = 0
-                except sd.PortAudioError as exc:
-                    logger.error("PortAudio error: %s — reopening stream in 5s", exc)
-                    if stream is not None:
-                        try:
-                            stream.close()
-                        except Exception:
-                            pass
-                        stream = None
-                    await asyncio.sleep(5)
-                except Exception as exc:
-                    logger.exception("Unexpected error in audio monitor: %s", exc)
-                    await asyncio.sleep(1)
+            await self._loop(on_trigger, throttler, on_quiet, force_listen)
         finally:
-            if stream is not None:
-                try:
-                    stream.close()
-                except Exception:
-                    pass
+            await self.source.stop()
+
+    async def _loop(self, on_trigger, throttler, on_quiet, force_listen) -> None:
+        while True:
+            try:
+                if force_listen is not None and force_listen.is_set():
+                    force_listen.clear()
+                    logger.info("Forced listen requested — capturing now")
+                    wav = await self.capture.capture_to_wav_async()
+                    await on_trigger(wav)
+                    self._quiet_streak = 0
+                    self.gate.reset()
+                    continue
+
+                chunk = await self.source.read(self._chunk_samples)
+                db = compute_dbfs(chunk)
+                logger.debug("Noise level: %.1f dBFS", db)
+
+                if throttler is not None:
+                    throttler.maybe_publish(db)
+
+                triggered = self.gate.process(chunk)
+                if triggered:
+                    self._quiet_streak = 0
+                    logger.info("Noise gate triggered (%.1f dBFS)", db)
+                    wav = await self.capture.capture_to_wav_async()
+                    await on_trigger(wav)
+                    await asyncio.sleep(1)
+                    self.gate.reset()
+                else:
+                    self._quiet_streak += 1
+                    if on_quiet and self._quiet_streak >= self.quiet_hysteresis:
+                        logger.info("Room quiet for %d s", self.quiet_hysteresis)
+                        await on_quiet()
+                        self._quiet_streak = 0
+            except AudioSourceError as exc:
+                logger.error("Audio source error: %s", exc)
+                await asyncio.sleep(5)
+            except Exception as exc:
+                logger.exception("Unexpected error in audio monitor: %s", exc)
+                await asyncio.sleep(1)
