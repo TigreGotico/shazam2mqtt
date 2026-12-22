@@ -5,6 +5,7 @@ import numpy as np
 
 from shazam2mqtt import __main__ as app
 
+
 def test_listen_now_captures_in_a_quiet_room(monkeypatch):
     class SilentSource:
         async def start(self):
