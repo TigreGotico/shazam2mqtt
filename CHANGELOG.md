@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2a1](https://github.com/TigreGotico/shazam2mqtt/tree/0.1.2a1) (2026-12-22)
+
+[Full Changelog](https://github.com/TigreGotico/shazam2mqtt/compare/0.1.1a5...0.1.2a1)
+
+**Merged pull requests:**
+
+- fix: persistent audio stream, paho 2.x, listen\_now wiring, docker log rotation [\#11](https://github.com/TigreGotico/shazam2mqtt/pull/11) ([JarbasAl](https://github.com/JarbasAl))
+
 ## [0.1.1a5](https://github.com/TigreGotico/shazam2mqtt/tree/0.1.1a5) (2026-12-03)
 
 [Full Changelog](https://github.com/TigreGotico/shazam2mqtt/compare/0.1.1a4...0.1.1a5)
