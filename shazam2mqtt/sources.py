@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 
 import numpy as np
@@ -29,12 +30,19 @@ class AudioSourceError(Exception):
 
 
 class SoundDeviceSource:
-    """Read audio from a local input device via ``sounddevice``/PortAudio."""
+    """Read audio from a local input device via ``sounddevice``/PortAudio.
+
+    One ``InputStream`` stays open between reads. After a PortAudio error the
+    stream is closed, and the next read opens a new one.
+    """
 
     def __init__(self, sample_rate: int, device: int | None = None, channels: int = 1):
         self.sample_rate = sample_rate
         self.device = device
         self.channels = channels
+        self._stream = None
+        # Closing a PortAudio stream while another thread reads it can crash.
+        self._stream_lock = threading.Lock()
 
     async def start(self) -> None:
         # Import lazily: hosts that only use the UDP source do not need PortAudio.
@@ -44,32 +52,58 @@ class SoundDeviceSource:
             raise AudioSourceError(f"PortAudio not available: {exc}") from exc
 
     async def stop(self) -> None:
-        return None
+        await asyncio.to_thread(self._close)
 
     def describe(self) -> str:
         from shazam2mqtt.audio import list_input_devices
 
         return list_input_devices()
 
-    def _rec(self, frames: int) -> np.ndarray:
+    def _open(self):
         import sounddevice as sd
 
         kwargs = {
-            "frames": frames,
             "samplerate": self.sample_rate,
             "channels": self.channels,
             "dtype": DTYPE,
-            "blocking": True,
+            "blocksize": self.sample_rate,
         }
         if self.device is not None:
             kwargs["device"] = self.device
+        stream = sd.InputStream(**kwargs)
         try:
-            return sd.rec(**kwargs)
-        except sd.PortAudioError as exc:
-            raise AudioSourceError(f"PortAudio error: {exc}") from exc
+            stream.start()
+        except sd.PortAudioError:
+            stream.close()
+            raise
+        return stream
+
+    def _close(self) -> None:
+        with self._stream_lock:
+            self._discard_stream()
+
+    def _discard_stream(self) -> None:
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            stream.close()
+
+    def _read(self, frames: int) -> np.ndarray:
+        import sounddevice as sd
+
+        with self._stream_lock:
+            try:
+                if self._stream is None:
+                    self._stream = self._open()
+                chunk, overflowed = self._stream.read(frames)
+            except sd.PortAudioError as exc:
+                self._discard_stream()
+                raise AudioSourceError(f"PortAudio error: {exc}") from exc
+        if overflowed:
+            logger.debug("Input overflow: some samples were lost")
+        return chunk
 
     async def read(self, frames: int) -> np.ndarray:
-        chunk = await asyncio.to_thread(self._rec, frames)
+        chunk = await asyncio.to_thread(self._read, frames)
         if chunk.ndim == 2 and chunk.shape[1] > 1:
             chunk = chunk.mean(axis=1, dtype=np.float64).astype(DTYPE).reshape(-1, 1)
         return chunk

@@ -208,6 +208,7 @@ class AudioMonitor:
         on_trigger: Callable[[bytes], None],
         on_noise_level: Callable[[float], None] | None = None,
         on_quiet: Callable[[], None] | None = None,
+        force_listen: asyncio.Event | None = None,
     ) -> None:
         await self.source.start()
         logger.info(self.source.describe())
@@ -232,13 +233,22 @@ class AudioMonitor:
         )
 
         try:
-            await self._loop(on_trigger, throttler, on_quiet)
+            await self._loop(on_trigger, throttler, on_quiet, force_listen)
         finally:
             await self.source.stop()
 
-    async def _loop(self, on_trigger, throttler, on_quiet) -> None:
+    async def _loop(self, on_trigger, throttler, on_quiet, force_listen) -> None:
         while True:
             try:
+                if force_listen is not None and force_listen.is_set():
+                    force_listen.clear()
+                    logger.info("Forced listen requested — capturing now")
+                    wav = await self.capture.capture_to_wav_async()
+                    await on_trigger(wav)
+                    self._quiet_streak = 0
+                    self.gate.reset()
+                    continue
+
                 chunk = await self.source.read(self._chunk_samples)
                 db = compute_dbfs(chunk)
                 logger.debug("Noise level: %.1f dBFS", db)
