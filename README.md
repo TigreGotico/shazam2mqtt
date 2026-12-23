@@ -257,3 +257,7 @@ python -m shazam2mqtt
 ## License
 
 MIT
+
+## Home Assistant tests
+
+Start the [ha-testbed](https://github.com/OpenVoiceOS/ha-testbed) container, then run `TESTBED_HA=http://127.0.0.1:8123 pytest tests/home_assistant`.
