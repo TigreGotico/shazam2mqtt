@@ -192,7 +192,7 @@ def test_the_song_data_are_attributes(playing):
     attributes = playing.entity("Now Playing")["attributes"]
     assert attributes["artist"] == "The Testers"
     assert attributes["genres"] == ["Folk"]
-    assert attributes["entity_picture"] == "https://art.example/blue-river.jpg"
+    assert attributes["artwork_url"] == "https://art.example/blue-river.jpg"
 
 
 def test_the_next_song_and_then_no_match(playing):
@@ -208,6 +208,7 @@ def test_a_quiet_room(playing):
     playing.microphone.amplitude = 0
     eventually(lambda: playing.state("Status"), "silence")
     eventually(lambda: playing.state("Now Playing"), "Silence")
+    eventually(lambda: playing.state("Noise Level"), "-96.0")
     eventually(lambda: playing.state("Matched"), "off")
 
 

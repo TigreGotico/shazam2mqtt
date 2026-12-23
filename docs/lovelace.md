@@ -50,16 +50,15 @@ content: >
 
 ## 2. Compact card with artwork picture
 
-Uses the `entity_picture` attribute directly. No camera workaround is needed.
+Uses the `artwork_url` attribute in a Markdown card. No camera workaround is needed.
 
 ```yaml
 type: vertical-stack
 cards:
-  - type: picture
-    image: "{{ state_attr('sensor.living_room_shazam_now_playing', 'entity_picture') }}"
-    tap_action:
-      action: url
-      url_path: "{{ state_attr('sensor.living_room_shazam_now_playing', 'apple_music_url') }}"
+  - type: markdown
+    content: >
+      {% set art = state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') %}
+      {% if art and art != 'Unknown' %}<img src="{{ art }}" style="width:100%">{% endif %}
 
   - type: entities
     entities:
@@ -92,7 +91,7 @@ primary: "{{ states('sensor.living_room_shazam_track') }}"
 secondary: "{{ states('sensor.living_room_shazam_artist') }} - {{ states('sensor.living_room_shazam_status') }}"
 icon: mdi:music-note
 entity: sensor.living_room_shazam_now_playing
-picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'entity_picture') }}"
+picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') }}"
 badge_icon: |-
   {% if is_state('binary_sensor.living_room_shazam_matched', 'on') %}
     mdi:check-circle
@@ -125,7 +124,7 @@ A narrow strip that shows only the track, artist, and the album cover as backgro
 type: custom:mushroom-template-card
 primary: "{{ states('sensor.living_room_shazam_track') }}"
 secondary: "{{ states('sensor.living_room_shazam_artist') }}"
-picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'entity_picture') }}"
+picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') }}"
 layout: vertical
 tap_action:
   action: url
@@ -136,7 +135,7 @@ tap_action:
 
 ## Tips
 
-- **Old artwork lingering?** The `entity_picture` attribute clears automatically when the state becomes `unknown` or `silence`.
+- **Old artwork lingering?** The `artwork_url` attribute clears automatically when the state becomes `unknown` or `silence`.
 - **Track too long?** Adjust `REQUIRED_NO_MATCHES` in your `.env` file so brief drop-outs do not reset the card.
 - **Want lyrics in a separate card?** Extract just the lyrics block from card #1 into its own `markdown` card.
 
