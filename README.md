@@ -142,7 +142,7 @@ The **Now Playing** sensor carries rich JSON attributes:
 
 ### Dashboard tips
 
-- **Artwork:** add a Markdown card with `<img src="{{ states('sensor.living_room_shazam_artwork_url') }}">`.
+- **Artwork:** add a Markdown card with `{% set art = states('sensor.living_room_shazam_artwork_url') %}{% if art.startswith('http') %}<img src="{{ art }}">{% endif %}`.
 - **Now Playing details:** add a Markdown card with `{{ state_attr('sensor.living_room_shazam_now_playing', 'lyrics') }}`.
 - **Quick link:** add a button that opens `{{ state_attr('sensor.living_room_shazam_now_playing', 'apple_music_url') }}`.
 

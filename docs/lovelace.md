@@ -21,7 +21,7 @@ content: >
   {% set meta = state_attr('sensor.living_room_shazam_now_playing', 'metadata') %}
 
   {% if art and art != 'Unknown' %}
-  <img src="{{ art }}" style="width:100%; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+  <img src="{{ art }}" width="100%">
   {% endif %}
 
   <h2 style="margin:8px 0 4px;">{{ states('sensor.living_room_shazam_track') }}</h2>
@@ -58,7 +58,7 @@ cards:
   - type: markdown
     content: >
       {% set art = state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') %}
-      {% if art and art != 'Unknown' %}<img src="{{ art }}" style="width:100%">{% endif %}
+      {% if art and art != 'Unknown' %}<img src="{{ art }}" width="100%">{% endif %}
 
   - type: entities
     entities:
@@ -91,7 +91,9 @@ primary: "{{ states('sensor.living_room_shazam_track') }}"
 secondary: "{{ states('sensor.living_room_shazam_artist') }} - {{ states('sensor.living_room_shazam_status') }}"
 icon: mdi:music-note
 entity: sensor.living_room_shazam_now_playing
-picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') }}"
+picture: >-
+  {% set art = state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') %}
+  {{ art if art and art != 'Unknown' else '' }}
 badge_icon: |-
   {% if is_state('binary_sensor.living_room_shazam_matched', 'on') %}
     mdi:check-circle
@@ -124,7 +126,9 @@ A narrow strip that shows only the track, artist, and the album cover as backgro
 type: custom:mushroom-template-card
 primary: "{{ states('sensor.living_room_shazam_track') }}"
 secondary: "{{ states('sensor.living_room_shazam_artist') }}"
-picture: "{{ state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') }}"
+picture: >-
+  {% set art = state_attr('sensor.living_room_shazam_now_playing', 'artwork_url') %}
+  {{ art if art and art != 'Unknown' else '' }}
 layout: vertical
 tap_action:
   action: url
