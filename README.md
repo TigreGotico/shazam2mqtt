@@ -142,7 +142,7 @@ The **Now Playing** sensor carries rich JSON attributes:
 
 ### Dashboard tips
 
-- **Artwork:** add a Picture Entity card that uses the `Artwork URL` sensor.
+- **Artwork:** add a Markdown card with `{% set art = states('sensor.living_room_shazam_artwork_url') %}{% if art.startswith('http') %}<img src="{{ art }}">{% endif %}`.
 - **Now Playing details:** add a Markdown card with `{{ state_attr('sensor.living_room_shazam_now_playing', 'lyrics') }}`.
 - **Quick link:** add a button that opens `{{ state_attr('sensor.living_room_shazam_now_playing', 'apple_music_url') }}`.
 
@@ -257,3 +257,7 @@ python -m shazam2mqtt
 ## License
 
 MIT
+
+## Home Assistant tests
+
+Start the [ha-testbed](https://github.com/OpenVoiceOS/ha-testbed) container, then run `TESTBED_HA=http://127.0.0.1:8123 pytest tests/home_assistant`.

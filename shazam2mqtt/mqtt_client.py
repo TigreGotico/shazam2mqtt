@@ -210,7 +210,6 @@ class MqttClient:
             "confidence": confidence,
             "apple_music_url": url or "Unknown",
             "artwork_url": artwork_url or "Unknown",
-            "entity_picture": artwork_url or "",
         }
         if lyrics:
             attrs["lyrics"] = lyrics
@@ -262,7 +261,8 @@ class MqttClient:
         logger.info("Published silence")
 
     def publish_noise_level(self, dbfs: float):
-        self._pub(self._t_noise, f"{dbfs:.1f}")
+        # digital silence is -inf, which Home Assistant refuses; -96 dBFS is the floor of 16-bit audio
+        self._pub(self._t_noise, f"{max(dbfs, -96.0):.1f}")
 
     # ------------------------------------------------------------------ #
     # command hook
